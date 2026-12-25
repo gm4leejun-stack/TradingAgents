@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from typing import Dict, List, Tuple
 
 ModelOption = Tuple[str, str]
@@ -82,7 +83,16 @@ MODEL_OPTIONS: ProviderModeOptions = {
 
 def get_model_options(provider: str, mode: str) -> List[ModelOption]:
     """Return shared model options for a provider and selection mode."""
-    return MODEL_OPTIONS[provider.lower()][mode]
+    options = list(MODEL_OPTIONS[provider.lower()][mode])
+    preferred_model = os.getenv("TRADINGAGENTS_DEFAULT_MODEL", "").strip()
+
+    if provider.lower() == "openai" and preferred_model:
+        preferred = [option for option in options if option[1] == preferred_model]
+        others = [option for option in options if option[1] != preferred_model]
+        if preferred:
+            return preferred + others
+
+    return options
 
 
 def get_known_models() -> Dict[str, List[str]]:

@@ -16,7 +16,13 @@ class NormalizedChatOpenAI(ChatOpenAI):
     """
 
     def invoke(self, input, config=None, **kwargs):
-        return normalize_content(super().invoke(input, config, **kwargs))
+        attempts = 5
+        for attempt in range(attempts):
+            try:
+                return normalize_content(super().invoke(input, config, **kwargs))
+            except ValueError as exc:
+                if "No generations found in stream" not in str(exc) or attempt == attempts - 1:
+                    raise
 
 # Kwargs forwarded from user config to ChatOpenAI
 _PASSTHROUGH_KWARGS = (
@@ -30,6 +36,7 @@ _PROVIDER_CONFIG = {
     "openrouter": ("https://openrouter.ai/api/v1", "OPENROUTER_API_KEY"),
     "ollama": ("http://localhost:11434/v1", None),
 }
+_OFFICIAL_OPENAI_BASE_URL = "https://api.openai.com/v1"
 
 
 class OpenAIClient(BaseLLMClient):
@@ -74,10 +81,15 @@ class OpenAIClient(BaseLLMClient):
             if key in self.kwargs:
                 llm_kwargs[key] = self.kwargs[key]
 
-        # Native OpenAI: use Responses API for consistent behavior across
-        # all model families. Third-party providers use Chat Completions.
-        if self.provider == "openai":
+        # Native OpenAI: use Responses API for the official OpenAI endpoint.
+        # Custom OpenAI-compatible gateways often only implement Chat Completions
+        # and may require SSE streaming even for non-interactive calls.
+        if self.provider == "openai" and (
+            not self.base_url or self.base_url.rstrip("/") == _OFFICIAL_OPENAI_BASE_URL
+        ):
             llm_kwargs["use_responses_api"] = True
+        elif self.provider == "openai" and self.base_url:
+            llm_kwargs["streaming"] = True
 
         return NormalizedChatOpenAI(**llm_kwargs)
 

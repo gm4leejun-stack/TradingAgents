@@ -1,4 +1,5 @@
 import questionary
+import os
 from typing import List, Optional, Tuple, Dict
 
 from rich.console import Console
@@ -235,8 +236,9 @@ def select_deep_thinking_agent(provider) -> str:
 
 def select_llm_provider() -> tuple[str, str | None]:
     """Select the LLM provider and its API endpoint."""
+    openai_base_url = os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1")
     BASE_URLS = [
-        ("OpenAI", "https://api.openai.com/v1"),
+        ("OpenAI", openai_base_url),
         ("Google", None),  # google-genai SDK manages its own endpoint
         ("Anthropic", "https://api.anthropic.com/"),
         ("xAI", "https://api.x.ai/v1"),
